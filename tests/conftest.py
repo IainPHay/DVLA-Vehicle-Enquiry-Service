@@ -46,7 +46,7 @@ SAMPLE_VEHICLE: dict[str, Any] = {
     "registrationNumber": "AB12CDE",
     "make": "PEUGEOT 208",
     "fuelType": "Diesel",
- "engineCapacity": "1199",
+    "engineCapacity": "1199",
     "co2Emissions": "99",
     "taxStatus": "Taxed",
     "taxDueDate": "2027-01-01",
