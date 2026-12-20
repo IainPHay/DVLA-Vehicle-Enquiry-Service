@@ -1,6 +1,5 @@
 {
   "name": "DVLA Vehicle Enquiry Service",
-  "codeowners": ["@IainPHay"],
   "country": "GB",
   "homeassistant": "2026.1.0",
   "render_readme": true
