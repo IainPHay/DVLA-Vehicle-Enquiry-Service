@@ -20,6 +20,28 @@ from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from .const import DOMAIN
 from .coordinator import DVLACoordinator
 
+# Normalised state values, aligned with the Home Assistant Core DVLA
+# integration (home-assistant/core#176149) so automations written against
+# this integration behave identically after migrating to the core integration.
+TAX_STATUS_OPTIONS = {
+    "Not Taxed for on Road Use": "not_taxed_for_on_road_use",
+    "SORN": "sorn",
+    "Taxed": "taxed",
+    "Untaxed": "untaxed",
+}
+
+MOT_STATUS_OPTIONS = {
+    "No details held by DVLA": "no_details_held_by_dvla",
+    "No results returned": "no_results_returned",
+    "Not valid": "not_valid",
+    "Valid": "valid",
+}
+
+STATE_NORMALISATION: dict[str, dict[str, str]] = {
+    "taxStatus": TAX_STATUS_OPTIONS,
+    "motStatus": MOT_STATUS_OPTIONS,
+}
+
 SENSOR_TYPES = [
     SensorEntityDescription(
         key="registrationNumber", name="Registration Number", icon="mdi:car"
@@ -130,6 +152,9 @@ class DVLASensor(CoordinatorEntity[DVLACoordinator], SensorEntity):
             and isinstance(raw, str)
         ):
             return date.fromisoformat(raw)
+        normaliser = STATE_NORMALISATION.get(self.entity_description.key)
+        if normaliser is not None and isinstance(raw, str):
+            return normaliser.get(raw, raw)
         return raw
 
     @property

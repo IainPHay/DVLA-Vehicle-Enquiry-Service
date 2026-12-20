@@ -30,9 +30,11 @@ async def test_single_coordinator_single_api_call(hass, loaded_entry, dvla_api, 
 
 async def test_sensor_states(hass, loaded_entry, enable_custom_integrations):
     """Sensor states reflect the DVLA payload."""
+    # Tax/MOT states are normalised to the same slugs as the
+    # Home Assistant Core DVLA integration (taxed/sorn/valid/...).
     state = hass.states.get("sensor.ab12cde_tax_status")
     assert state is not None
-    assert state.state == "Taxed"
+    assert state.state == "taxed"
 
     state = hass.states.get("sensor.ab12cde_mot_expiry_date")
     assert state is not None
