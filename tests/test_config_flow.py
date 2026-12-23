@@ -79,8 +79,8 @@ async def test_user_flow_rate_limit(hass, dvla_api, enable_custom_integrations):
     assert result["errors"]["base"] == "rate_limit"
 
 
-async def test_user_flow_no_calendar_selected(hass, dvla_api, enable_custom_integrations):
-    """At least one calendar selection is required."""
+async def test_user_flow_empty_calendars_accepted(hass, dvla_api, enable_custom_integrations):
+    """An empty calendar selection is valid: no calendar events are created."""
     result = await hass.config_entries.flow.async_init(
         "dvla",
         context={"source": SOURCE_USER},
@@ -92,9 +92,9 @@ async def test_user_flow_no_calendar_selected(hass, dvla_api, enable_custom_inte
         },
     )
 
-    assert result["type"] == "form"
-    assert result["errors"]["base"] == "no_calendar_selected"
-    assert dvla_api.calls == 0
+    assert result["type"] == "create_entry"
+    # One call to validate during the flow, one for the entry's first refresh.
+    assert dvla_api.calls == 2
 
 
 async def test_options_flow_preserves_data(hass, loaded_entry, enable_custom_integrations):

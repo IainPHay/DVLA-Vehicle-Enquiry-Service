@@ -7,7 +7,6 @@
     "error": {
       "cannot_connect": "Failed to connect to the DVLA API",
       "invalid_auth": "Invalid API key",
-      "no_calendar_selected": "You must select at least one calendar",
       "rate_limit": "The DVLA API rate limit has been exceeded. Try increasing the scan interval.",
       "unknown": "Unexpected error"
     },

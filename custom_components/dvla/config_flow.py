@@ -70,7 +70,7 @@ def _user_schema(calendar_entities: dict[str, str]) -> vol.Schema:
 
 
 class ConfigFlowHandler(ConfigFlow, domain=DOMAIN):
-    """Handle a config flow for DVLA."""
+    """Handle the config flow for DVLA."""
 
     VERSION = 1
 
@@ -134,10 +134,6 @@ class ConfigFlowHandler(ConfigFlow, domain=DOMAIN):
     ) -> dict[str, str]:
         """Validate that we can reach the DVLA API with the given key."""
         errors: dict[str, str] = {}
-
-        if not data.get(CONF_CALENDARS):
-            errors["base"] = "no_calendar_selected"
-            return errors
 
         session = async_get_clientsession(self.hass)
         coordinator = DVLACoordinator(self.hass, session, data)
