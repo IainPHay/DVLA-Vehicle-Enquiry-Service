@@ -1,5 +1,7 @@
 """DVLA binary sensor platform."""
 
+from __future__ import annotations
+
 from dataclasses import dataclass
 from typing import Any
 
@@ -8,17 +10,16 @@ from homeassistant.components.binary_sensor import (
     BinarySensorEntityDescription,
 )
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.core import HomeAssistant, callback
-from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity import DeviceInfo
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
-from .const import CONF_REG_NUMBER, DOMAIN
+from .const import DOMAIN
 from .coordinator import DVLACoordinator
 
 
-@dataclass
+@dataclass(frozen=True, kw_only=True)
 class DVLABinarySensorEntityDescription(BinarySensorEntityDescription):
     """DVLA binary sensor description."""
 
@@ -43,89 +44,62 @@ async def async_setup_entry(
     entry: ConfigEntry,
     async_add_entities: AddEntitiesCallback,
 ) -> None:
-    """Set up sensors from a config entry created in the integrations UI."""
-    config = hass.data[DOMAIN][entry.entry_id]
-    # Update our config to include new repos and remove those that have been removed.
-    if entry.options:
-        config.update(entry.options)
+    """Set up binary sensors from a config entry created in the UI."""
+    coordinator: DVLACoordinator = hass.data[DOMAIN][entry.entry_id]
+    data = coordinator.data or {}
 
-    session = async_get_clientsession(hass)
-    coordinator = DVLACoordinator(hass, session, entry.data)
-
-    await coordinator.async_refresh()
-
-    name = entry.data[CONF_REG_NUMBER]
-
-    sensors = [
-        DVLABinarySensor(coordinator, name, description)
+    entities = [
+        DVLABinarySensor(coordinator, description)
         for description in SENSOR_TYPES
-        if description.key in coordinator.data
+        if description.key in data
     ]
 
-    async_add_entities(sensors, update_before_add=True)
+    async_add_entities(entities)
 
 
 class DVLABinarySensor(CoordinatorEntity[DVLACoordinator], BinarySensorEntity):
-    """Define an DVLA sensor."""
+    """Define a DVLA binary sensor."""
+
+    _attr_has_entity_name = True
 
     def __init__(
         self,
         coordinator: DVLACoordinator,
-        name: str,
         description: DVLABinarySensorEntityDescription,
     ) -> None:
-        """Initialize."""
+        """Initialise."""
         super().__init__(coordinator)
-        self._attr_device_info = DeviceInfo(
-            identifiers={(DOMAIN, f"{name}")},
-            manufacturer=DOMAIN.upper(),
-            model=coordinator.data.get("make"),
-            name=name.upper(),
-            configuration_url="https://github.com/jampez77/DVLA-Vehicle-Checker/",
-        )
-        self._attr_unique_id = f"{DOMAIN}-{name}-{description.key}-binary".lower()
-        self.entity_id = f"binary_sensor.{DOMAIN}_{name}_{description.key}".lower()
-        self.attrs: dict[str, Any] = {}
         self.entity_description = description
-        self._attr_is_on = False
-
-    def update_from_coordinator(self):
-        """Update sensor state and attributes from coordinator data."""
-
-        value: str | bool = self.coordinator.data.get(self.entity_description.key, None)
-
-        on_value = self.entity_description.on_value
-
-        if type(on_value) is str:
-            value = value.casefold() == on_value.casefold()
-
-        self._attr_is_on = bool(value)
-
-        for key in self.coordinator.data:
-            self.attrs[key] = self.coordinator.data[key]
-
-    @callback
-    def _handle_coordinator_update(self) -> None:
-        """Handle updated data from the coordinator."""
-        self.update_from_coordinator()
-        self.async_write_ha_state()
-
-    async def async_added_to_hass(self) -> None:
-        """Handle adding to Home Assistant."""
-        await super().async_added_to_hass()
-        await self.async_update()
+        self._attr_unique_id = (
+            f"{coordinator.reg_number}-{description.key}-binary".lower()
+        )
+        self._attr_device_info = DeviceInfo(
+            identifiers={(DOMAIN, coordinator.reg_number)},
+            manufacturer=DOMAIN.upper(),
+            model=coordinator.data.get("make") if coordinator.data else None,
+            name=coordinator.reg_number,
+            configuration_url="https://github.com/IainPHay/DVLA-Vehicle-Enquiry-Service",
+        )
 
     @property
     def available(self) -> bool:
-        """Return True if entity is available."""
-        return bool(self.coordinator.data)
+        """Return True if the coordinator has data."""
+        return bool(self.coordinator.last_update_success and self.coordinator.data)
 
     @property
-    def is_on(self) -> bool | None:
+    def is_on(self) -> bool:
         """Return true if the binary sensor is on."""
-        return self._attr_is_on
+        value = (self.coordinator.data or {}).get(
+            self.entity_description.key
+        )
+        on_value = self.entity_description.on_value
+
+        if isinstance(on_value, str):
+            return isinstance(value, str) and value.casefold() == on_value.casefold()
+
+        return bool(value)
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
-        """Define entity attributes."""
-        return self.attrs
+        """Expose the full DVLA response as attributes."""
+        return dict(self.coordinator.data) if self.coordinator.data else {}

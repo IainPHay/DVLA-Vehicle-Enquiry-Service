@@ -2,74 +2,57 @@
 
 from __future__ import annotations
 
-import asyncio
-
-from homeassistant.config_entries import ConfigEntry, ConfigEntryState
+from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import Platform
-from homeassistant.core import HomeAssistant, ServiceCall
-import homeassistant.helpers.config_validation as cv
-from homeassistant.helpers.typing import ConfigType
+from homeassistant.core import HomeAssistant
+from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
 from .const import DOMAIN
+from .coordinator import DVLACoordinator
 
 PLATFORMS = [Platform.BINARY_SENSOR, Platform.CALENDAR, Platform.SENSOR]
 
-CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
-
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
-    """Set up platform from a ConfigEntry."""
+    """Set up DVLA from a config entry.
+
+    A single DataUpdateCoordinator is created per config entry and shared
+    by all platforms, so the rate-limited DVLA API is polled once per cycle.
+    """
     hass.data.setdefault(DOMAIN, {})
-    hass_data = dict(entry.data)
-    # Registers update listener to update config entry when options are updated.
-    unsub_options_update_listener = entry.add_update_listener(options_update_listener)
 
-    # Use async_on_unload to register the listener without storing it in entry data
-    entry.async_on_unload(unsub_options_update_listener)
+    # Reload the entry when options are updated (scan interval, calendars).
+    entry.async_on_unload(entry.add_update_listener(options_update_listener))
 
-    hass.data[DOMAIN][entry.entry_id] = hass_data
+    session = async_get_clientsession(hass)
+    coordinator = DVLACoordinator(
+        hass, session, _merged_config(entry), config_entry=entry
+    )
+    await coordinator.async_config_entry_first_refresh()
 
-    # Forward the setup to each platform.
+    hass.data[DOMAIN][entry.entry_id] = coordinator
+
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     return True
 
 
-async def options_update_listener(hass: HomeAssistant, config_entry: ConfigEntry):
-    """Handle options update."""
-    entry_state = hass.config_entries.async_get_entry(config_entry.entry_id).state
-
-    # Proceed only if the entry is in a valid state (loaded, etc.)
-    if entry_state not in (
-        ConfigEntryState.SETUP_IN_PROGRESS,
-        ConfigEntryState.SETUP_RETRY,
-    ):
-        await hass.config_entries.async_reload(config_entry.entry_id)
+async def options_update_listener(hass: HomeAssistant, entry: ConfigEntry) -> None:
+    """Handle options update by reloading the config entry."""
+    await hass.config_entries.async_reload(entry.entry_id)
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Unload a config entry."""
-    unload_ok = all(
-        await asyncio.gather(
-            *[
-                hass.config_entries.async_forward_entry_unload(entry, platform)
-                for platform in PLATFORMS
-            ]
-        )
-    )
+    unload_ok = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
 
-    # Remove config entry from domain.
     if unload_ok:
-        hass.data[DOMAIN].pop(entry.entry_id)
+        coordinator = hass.data[DOMAIN].pop(entry.entry_id, None)
+        if coordinator is not None:
+            await coordinator.async_shutdown()
 
     return unload_ok
 
 
-async def handle_calendar_events(call: ServiceCall) -> None:
-    """Handle calendar events."""
-
-
-async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
-    """Set up the DVLA component from yaml configuration."""
-    hass.services.async_register("calendar", "get_events", handle_calendar_events)
-    hass.data.setdefault(DOMAIN, {})
-    return True
+def _merged_config(entry: ConfigEntry) -> dict:
+    """Return config entry data with options overlaid."""
+    return {**entry.data, **entry.options}

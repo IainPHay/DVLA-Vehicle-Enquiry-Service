@@ -1,33 +1,44 @@
 {
-    "config": {
-        "abort": {
-            "already_configured": "Device is already configured"
-        },
-        "error": {
-            "cannot_connect": "Failed to connect",
-            "invalid_auth": "Invalid authentication",
-            "no_calendar_selected": "You must select at least one calendar",
-            "unknown": "Unexpected error",
-            "vehicle_exists": "This vehicle already exists"
-        },
-        "step": {
-            "user": {
-                "data": {
-                    "api_key": "API key",
-                    "calendars": "Add events to calendar(s)",
-                    "reg_number": "Registration Number",
-                    "scan_interval": "Scan Interval (in number of seconds)"
-                }
-            }
-        }
+  "config": {
+    "abort": {
+      "already_configured": "This vehicle is already configured",
+      "reauth_successful": "Re-authentication was successful"
     },
-    "options": {
-        "step": {
-            "init": {
-                "data": {
-                    "scan_interval": "Scan Interval (in number of seconds)"
-                }
-            }
+    "error": {
+      "cannot_connect": "Failed to connect to the DVLA API",
+      "invalid_auth": "Invalid API key",
+      "rate_limit": "The DVLA API rate limit has been exceeded. Try increasing the scan interval.",
+      "unknown": "Unexpected error"
+    },
+    "step": {
+      "user": {
+        "data": {
+          "api_key": "API key",
+          "calendars": "Add events to calendar(s)",
+          "reg_number": "Registration Number",
+          "scan_interval": "Scan Interval (in number of seconds)"
+        },
+        "data_description": {
+          "scan_interval": "How often to query the DVLA API. Consider your DVLA rate limit when choosing this value."
         }
+      },
+      "reauth_confirm": {
+        "title": "Re-authenticate",
+        "description": "The DVLA API rejected your API key. Please enter a valid API key.",
+        "data": {
+          "api_key": "API key"
+        }
+      }
     }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "data": {
+          "calendars": "Add events to calendar(s)",
+          "scan_interval": "Scan Interval (in number of seconds)"
+        }
+      }
+    }
+  }
 }

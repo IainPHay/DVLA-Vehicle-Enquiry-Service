@@ -1,3 +1,10 @@
-pytest
-pytest-cov==2.9.0
-pytest-homeassistant-custom-component
+# Pinned exactly so CI reproduces the environment these tests are
+# developed against (pytest-homeassistant-custom-component bundles a
+# specific Home Assistant release).
+# habluetooth is pinned because phacc's mock_bluetooth_adapters fixture
+# patches habluetooth.util.recover_adapter, which newer habluetooth
+# releases have removed.
+pytest==9.0.3
+pytest-asyncio==1.4.0
+pytest-homeassistant-custom-component==0.13.375
+habluetooth==9.0.0
